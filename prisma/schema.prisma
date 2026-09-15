@@ -1,0 +1,167 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Member {
+  id                  String       @id @default(cuid())
+  memberId            String       @unique
+  name                String
+  email               String?      @unique
+  phone               String?
+  place               String?
+  role                String       @default("STANDARD_INVESTOR")
+  status              String       @default("ACTIVE")
+  portfolioTarget     Float        @default(0.0)
+  totalContribution   Float        @default(0.0)
+  totalReceived       Float        @default(0.0)
+  hasReceivedHandover Boolean      @default(false)
+  currentCollections  Int          @default(0)
+  joinedAt            DateTime     @default(now())
+  
+  contributions       Contribution[]
+  transactions        Transaction[]
+  handovers           FundHandover[]
+  
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+}
+
+model Cycle {
+  id                  String       @id @default(cuid())
+  name                String
+  startDate           DateTime
+  endDate             DateTime?
+  targetAmount        Float        @default(0.0)
+  contributionAmount  Float        @default(0.0)
+  maxCollections      Int          @default(1)
+  status              String       @default("ACTIVE")
+  
+  contributions       Contribution[]
+  handovers           FundHandover[]
+  
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+}
+
+model Contribution {
+  id              String            @id @default(cuid())
+  amount          Float
+  status          String            @default("COMPLETED")
+  paymentDate     DateTime          @default(now())
+  notes           String?
+  
+  memberId        String
+  member          Member            @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  
+  cycleId         String?
+  cycle           Cycle?            @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+}
+
+model FundHandover {
+  id              String            @id @default(cuid())
+  amount          Float
+  handoverDate    DateTime
+  status          String            @default("COMPLETED")
+  notes           String?
+  
+  recipientId     String
+  recipient       Member            @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  
+  cycleId         String?
+  cycle           Cycle?            @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+}
+
+model Transaction {
+  id              String            @id @default(cuid())
+  reference       String            @unique
+  amount          Float
+  type            String
+  status          String            @default("PENDING")
+  description     String?
+  date            DateTime          @default(now())
+  
+  memberId        String
+  member          Member            @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+}
+
+model Announcement {
+  id              String       @id @default(cuid())
+  title           String
+  content         String       
+  type            String       @default("INFO")
+  isPublished     Boolean      @default(false)
+  
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model Setting {
+  id              String       @id @default(cuid())
+  key             String       @unique
+  value           String       
+  description     String?
+  
+  updatedAt       DateTime     @updatedAt
+}
+
+model PaymentDetail {
+  id              String   @id @default(cuid())
+  qrCodeUrl       String?
+  upiId           String?
+  accountName     String
+  bankName        String
+  accountNumber   String
+  ifscCode        String
+  branchName      String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model AuditLog {
+  id              String   @id @default(cuid())
+  entity          String   // e.g., "Contribution", "FundHandover"
+  entityId        String   
+  action          String   // "UPDATE", "DELETE"
+  actor           String   // e.g., "Admin"
+  oldValue        String?  // JSON string
+  newValue        String?  // JSON string
+  createdAt       DateTime @default(now())
+}
+
+model SystemSettings {
+  id String @id @default(cuid())
+  systemName String
+  organizationName String
+  currencySymbol String @default("₹")
+  logoUrl String?
+  contactEmail String?
+  contactPhone String?
+  address String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model FinancialSettings {
+  id String @id @default(cuid())
+  defaultContributionAmount Float @default(5000)
+  defaultMaxCollections Int @default(1)
+  lateFee Float @default(0)
+  autoRecalculate Boolean @default(true)
+  updatedAt DateTime @updatedAt
+}
