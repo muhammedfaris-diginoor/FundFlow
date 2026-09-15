@@ -1,6 +1,6 @@
 generator client {
   provider = "prisma-client-js"
-  output   = "../src/generated/client"
+  
 }
 
 datasource db {
@@ -148,7 +148,7 @@ model SystemSettings {
   id String @id @default(cuid())
   systemName String
   organizationName String
-  currencySymbol String @default("₹")
+  currencySymbol String @default("â‚¹")
   logoUrl String?
   contactEmail String?
   contactPhone String?
@@ -165,3 +165,4 @@ model FinancialSettings {
   autoRecalculate Boolean @default(true)
   updatedAt DateTime @updatedAt
 }
+

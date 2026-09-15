@@ -1,4 +1,4 @@
-﻿import { Prisma } from "@/generated/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export async function getSystemFinancialStats() {
@@ -196,3 +196,4 @@ export async function recalculateMemberTotals(memberId: string, tx: Prisma.Trans
     }
   });
 }
+
