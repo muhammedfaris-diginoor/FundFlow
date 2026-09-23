@@ -148,7 +148,7 @@ model SystemSettings {
   id String @id @default(cuid())
   systemName String
   organizationName String
-  currencySymbol String @default("â‚¹")
+  currencySymbol String @default("?")
   logoUrl String?
   contactEmail String?
   contactPhone String?
