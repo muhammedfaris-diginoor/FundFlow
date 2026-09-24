@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useState, useEffect } from "react";
 import { Search, Plus, MoreVertical, Edit2, Trash2, Power, User, MapPin, Phone } from "lucide-react";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -8,31 +9,24 @@ import { MemberModal } from "@/components/admin/MemberModal";
 import { formatCurrency } from "@/lib/utils";
 
 export default function MembersPage() {
-  const [members, setMembers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
+      const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedMember, setSelectedMember] = useState<any>(null);
 
-  const fetchMembers = async () => {
-    try {
-      setLoading(true);
-      const res = await getMembersList(searchQuery, filterStatus);
-        const data = res.data;
-      setMembers(data || []);
-    } catch (err) {
-      console.error(err);
-      setMembers([]);
-    } finally {
-      setLoading(false);
-    }
+    const queryClient = useQueryClient();
+  const { data: membersRes, isLoading: loading } = useQuery({
+    queryKey: ['members', searchQuery, filterStatus],
+    queryFn: () => getMembersList(searchQuery, filterStatus),
+    staleTime: 5 * 60 * 1000,
+  });
+  const members = membersRes?.data || [];
+
+  const refetchData = () => {
+    queryClient.invalidateQueries({ queryKey: ['members'] });
   };
 
-  useEffect(() => {
-    fetchMembers();
-  }, [searchQuery, filterStatus]);
 
   const handleAdd = () => {
     setSelectedMember(null);
@@ -47,13 +41,13 @@ export default function MembersPage() {
   const handleDelete = async (id: string) => {
     if (confirm("Are you sure you want to delete this member?")) {
       await deleteMember(id);
-      fetchMembers();
+      refetchData();
     }
   };
 
   const handleToggleStatus = async (id: string, currentStatus: string) => {
     await toggleMemberStatus(id, currentStatus);
-    fetchMembers();
+    refetchData();
   };
 
   return (
@@ -62,7 +56,7 @@ export default function MembersPage() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         member={selectedMember}
-        onSuccess={fetchMembers}
+        onSuccess={refetchData}
       />
 
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">

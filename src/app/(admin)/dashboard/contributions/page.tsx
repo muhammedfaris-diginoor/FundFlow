@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Search, Plus, MoreVertical, Calendar, FileText, Pencil, Trash2, CheckCircle2 } from "lucide-react";
@@ -11,10 +12,7 @@ import { formatCurrency } from "@/lib/utils";
 import { AnimatedButton } from "@/components/ui/AnimatedButton";
 
 export default function ContributionsPage() {
-  const [contributions, setContributions] = useState<any[]>([]);
-  const [members, setMembers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
+        const [searchQuery, setSearchQuery] = useState("");
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editData, setEditData] = useState<any>(null);
@@ -60,7 +58,7 @@ export default function ContributionsPage() {
       }
       setIsDeleteModalOpen(false);
       setDeleteId(null);
-      await fetchInitialData();
+      await refetchData();
     } catch (e: any) {
       setToastMessage("Error: " + e.message);
       setTimeout(() => setToastMessage(""), 3000);
@@ -69,32 +67,27 @@ export default function ContributionsPage() {
     }
   };
 
-  const fetchInitialData = async () => {
-    try {
-      setLoading(true);
-      const [contributionsData, membersRes] = await Promise.all([
-        getContributionsList(),
-        getMembersList("", "ACTIVE")
-      ]);
-      setContributions(contributionsData || []);
-      setMembers(membersRes?.data || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+    const queryClient = useQueryClient();
+  const { data: contributionsRes, isLoading: loadingConts } = useQuery({
+    queryKey: ['contributions'],
+    queryFn: () => getContributionsList(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const contributions = contributionsRes?.data || [];
+
+  const { data: membersRes, isLoading: loadingMembers } = useQuery({
+    queryKey: ['members', 'ACTIVE'],
+    queryFn: () => getMembersList("", "ACTIVE"),
+    staleTime: 5 * 60 * 1000,
+  });
+  const members = membersRes?.data || [];
+  
+  const loading = loadingConts || loadingMembers;
+
+  const refetchData = () => {
+    queryClient.invalidateQueries({ queryKey: ['contributions'] });
   };
 
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
-  
-  // Also refetch when modal closes so we get the new data
-  useEffect(() => {
-    if (!isModalOpen) {
-      fetchInitialData();
-    }
-  }, [isModalOpen]);
 
   const filteredContributions = contributions.filter(c => {
     if (!searchQuery) return true;
@@ -301,7 +294,7 @@ export default function ContributionsPage() {
 
       <AddContributionModal 
         isOpen={isModalOpen} 
-        onClose={() => { setIsModalOpen(false); setEditData(null); fetchInitialData(); }} 
+        onClose={() => { setIsModalOpen(false); setEditData(null); refetchData(); }} 
         members={members} 
       editData={editData}
       />

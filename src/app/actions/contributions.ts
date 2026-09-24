@@ -41,23 +41,35 @@ return { success: true, data: newContribution };
   }
 }
 
-export async function getContributionsList() {
+export async function getContributionsList(page: number = 1, pageSize: number = 50, search: string = "", status: string = "ALL") {
   try {
-    const contributions = await prisma.contribution.findMany({
-      include: {
-        member: {
-          select: {
-            name: true,
-            memberId: true,
-          }
+    const where: any = {};
+    if (status !== "ALL") where.status = status;
+    if (search) {
+      where.OR = [
+        { member: { name: { contains: search, mode: 'insensitive' } } },
+        { notes: { contains: search, mode: 'insensitive' } }
+      ];
+    }
+    
+    const [data, total] = await Promise.all([
+      prisma.contribution.findMany({
+        where,
+        include: {
+          member: {
+            select: { name: true, memberId: true }
+          },
         },
-      },
-      orderBy: { paymentDate: 'desc' }
-    });
-    return contributions || [];
+        orderBy: { paymentDate: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize
+      }),
+      prisma.contribution.count({ where })
+    ]);
+    return { data: data || [], total };
   } catch (error) {
     console.error("Prisma Database Error in getContributionsList:", error);
-    return [];
+    return { data: [], total: 0 };
   }
 }
 
