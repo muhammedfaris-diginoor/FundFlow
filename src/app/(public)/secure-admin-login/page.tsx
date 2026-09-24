@@ -22,13 +22,22 @@ export default function SecureAdminLoginPage() {
     const formData = new FormData(e.currentTarget);
     try {
       const result = await loginAdmin(formData);
-      if (result.success) {
-        router.push("/dashboard");
-      } else {
-        setError(result.error || "Authentication failed.");
+      // If we reach here, it means login failed (because success redirect throws)
+      if (result?.error) {
+        setError(result.error);
         setIsAuthenticating(false);
       }
-    } catch (err) {
+    } catch (err: any) {
+      // In Next.js, redirect() throws an error. It sets err.digest or err.message
+      const isRedirect = 
+        (err?.digest && err.digest.includes("NEXT_REDIRECT")) ||
+        (err?.message && err.message.includes("NEXT_REDIRECT"));
+        
+      if (isRedirect) {
+        throw err;
+      }
+      
+      console.error("[Login Client Error]:", err);
       setError("An unexpected error occurred.");
       setIsAuthenticating(false);
     }
