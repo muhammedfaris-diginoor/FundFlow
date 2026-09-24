@@ -17,6 +17,10 @@ import {
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 
+import { useQuery } from "@tanstack/react-query";
+import { getAdminDashboardStats } from "@/app/actions/dashboard";
+import { getMembersList } from "@/app/actions/members";
+
 const AdminAnalytics = dynamic(
   () => import("@/components/admin/AdminAnalytics").then(mod => mod.AdminAnalytics),
   { ssr: false, loading: () => <div className="h-96 w-full animate-pulse bg-white/5 rounded-xl border border-white/10" /> }
@@ -27,9 +31,24 @@ interface DashboardClientProps {
   stats: any;
 }
 
-export default function DashboardClient({ members, stats }: DashboardClientProps) {
+export default function DashboardClient({ members: initialMembers, stats: initialStats }: DashboardClientProps) {
   const [isHandoverOpen, setIsHandoverOpen] = useState(false);
   const [isContributionOpen, setIsContributionOpen] = useState(false);
+
+  const { data: membersRes } = useQuery({
+    queryKey: ['members', 'ACTIVE'],
+    queryFn: () => getMembersList("", "ACTIVE"),
+    initialData: { data: initialMembers, total: initialMembers?.length || 0 },
+    staleTime: 5 * 60 * 1000,
+  });
+  const members = membersRes?.data || [];
+
+  const { data: stats } = useQuery({
+    queryKey: ['dashboardStats'],
+    queryFn: () => getAdminDashboardStats(),
+    initialData: initialStats,
+    staleTime: 5 * 60 * 1000,
+  });
 
   return (
     <div className="space-y-8 animate-fade-in">

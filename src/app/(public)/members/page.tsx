@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { SectionTitle } from "@/components/ui/SectionTitle";
@@ -14,22 +15,16 @@ import { formatCurrency } from "@/lib/utils";
 export default function MemberSelectionPage() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
-  const [members, setMembers] = useState<any[]>([]);
-  const [selectedMember, setSelectedMember] = useState<any | null>(null);
-  const [loading, setLoading] = useState(true);
+    const [selectedMember, setSelectedMember] = useState<any | null>(null);
+  
+    const { data: membersRes, isLoading: loading } = useQuery({
+    queryKey: ['publicMembers'],
+    queryFn: () => getMembersList(),
+    staleTime: 5 * 60 * 1000,
+  });
+  
+  const members = (membersRes?.data || []).filter((m: any) => m.status === 'ACTIVE');
 
-  useEffect(() => {
-    getMembersList().then(data => {
-      // Only show active members in public selection
-      const membersData = data?.data || [];
-      setMembers(membersData.filter((m: any) => m.status === 'ACTIVE'));
-      setLoading(false);
-    }).catch(err => {
-      console.error(err);
-      setMembers([]);
-      setLoading(false);
-    });
-  }, []);
 
   const filteredMembers = members.filter(member => 
     member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||

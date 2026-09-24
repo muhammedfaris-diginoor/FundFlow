@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Search, Plus, MoreVertical, Calendar, TrendingUp, HandCoins, Pencil, Trash2, CheckCircle2 } from "lucide-react";
@@ -11,11 +12,7 @@ import { formatCurrency } from "@/lib/utils";
 import { AnimatedButton } from "@/components/ui/AnimatedButton";
 
 export default function HandoversPage() {
-  const [handovers, setHandovers] = useState<any[]>([]);
-  const [members, setMembers] = useState<any[]>([]);
-  const [stats, setStats] = useState({ totalFundDistributed: 0, membersReceived: 0, membersPending: 0 });
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
+          const [searchQuery, setSearchQuery] = useState("");
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editData, setEditData] = useState<any>(null);
@@ -61,7 +58,7 @@ export default function HandoversPage() {
       }
       setIsDeleteModalOpen(false);
       setDeleteId(null);
-      await fetchInitialData();
+      await refetchData();
     } catch (e: any) {
       setToastMessage("Error: " + e.message);
       setTimeout(() => setToastMessage(""), 3000);
@@ -70,34 +67,35 @@ export default function HandoversPage() {
     }
   };
 
-  const fetchInitialData = async () => {
-    try {
-      setLoading(true);
-      const [handoversData, membersData, statsData] = await Promise.all([
-        getHandoversList(),
-        getMembersList("", "ACTIVE"),
-        getHandoverStats()
-      ]);
-      setHandovers(handoversData?.data || []);
-      setMembers(membersData?.data || []);
-      setStats(statsData || { totalFundDistributed: 0, membersReceived: 0, membersPending: 0 });
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+    const queryClient = useQueryClient();
+  const { data: handoversRes, isLoading: loadingHandovers } = useQuery({
+    queryKey: ['handovers'],
+    queryFn: () => getHandoversList(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const handovers = handoversRes?.data || [];
+
+  const { data: membersRes, isLoading: loadingMembers } = useQuery({
+    queryKey: ['members', 'ACTIVE'],
+    queryFn: () => getMembersList("", "ACTIVE"),
+    staleTime: 5 * 60 * 1000,
+  });
+  const members = membersRes?.data || [];
+
+  const { data: statsRes, isLoading: loadingStats } = useQuery({
+    queryKey: ['handoverStats'],
+    queryFn: () => getHandoverStats(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const stats = statsRes || { totalFundDistributed: 0, membersReceived: 0, membersPending: 0 };
+  
+  const loading = loadingHandovers || loadingMembers || loadingStats;
+
+  const refetchData = () => {
+    queryClient.invalidateQueries({ queryKey: ['handovers'] });
+    queryClient.invalidateQueries({ queryKey: ['handoverStats'] });
   };
 
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
-  
-  // Refetch when modal closes so we get new data
-  useEffect(() => {
-    if (!isModalOpen) {
-      fetchInitialData();
-    }
-  }, [isModalOpen]);
 
   const filteredHandovers = handovers.filter(h => {
     if (!searchQuery) return true;
@@ -340,7 +338,7 @@ export default function HandoversPage() {
 
       <AddHandoverModal 
         isOpen={isModalOpen} 
-        onClose={() => { setIsModalOpen(false); setEditData(null); fetchInitialData(); }} 
+        onClose={() => { setIsModalOpen(false); setEditData(null); refetchData(); }} 
         members={members} 
       editData={editData}
       />

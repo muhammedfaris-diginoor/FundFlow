@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useState, useEffect, useTransition } from "react";
 import { getCycles, getCycleStats, closeCycle } from "@/app/actions/cycles";
 import { getMembersList } from "@/app/actions/members";
@@ -10,28 +11,38 @@ import { RefreshCw, CheckCircle2, Clock, AlertTriangle, Activity, Archive, Plus 
 import { NewCycleModal } from "@/components/admin/NewCycleModal";
 
 export default function CyclesPage() {
-  const [cycles, setCycles] = useState<any[]>([]);
-  const [activeStats, setActiveStats] = useState<any>(null);
-  const [members, setMembers] = useState<any[]>([]);
-  const [isNewCycleModalOpen, setIsNewCycleModalOpen] = useState(false);
+        const [isNewCycleModalOpen, setIsNewCycleModalOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  const fetchCycles = async () => {
-    const data = await getCycles();
-    setCycles(data);
-    const active = data.find((c: any) => c.status === "ACTIVE");
-    if (active) {
-      const stats = await getCycleStats(active.id);
-      setActiveStats(stats);
-    } else {
-      setActiveStats(null);
-    }
+    const queryClient = useQueryClient();
+  
+  const { data: cycles = [] } = useQuery({
+    queryKey: ['cycles'],
+    queryFn: () => getCycles(),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const activeCycle = cycles.find((c: any) => c.status === "ACTIVE");
+
+  const { data: activeStats = null } = useQuery({
+    queryKey: ['cycleStats', activeCycle?.id],
+    queryFn: () => activeCycle ? getCycleStats(activeCycle.id) : null,
+    enabled: !!activeCycle,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: membersRes } = useQuery({
+    queryKey: ['members', 'ACTIVE'],
+    queryFn: () => getMembersList("", "ACTIVE"),
+    staleTime: 5 * 60 * 1000,
+  });
+  const members = membersRes?.data || [];
+
+  const fetchCycles = () => {
+    queryClient.invalidateQueries({ queryKey: ['cycles'] });
+    queryClient.invalidateQueries({ queryKey: ['cycleStats'] });
   };
 
-  useEffect(() => {
-    fetchCycles();
-    getMembersList().then(res => setMembers(res.data || []));
-  }, []);
 
   const handleCloseCycle = async () => {
     if (!activeStats) return;
