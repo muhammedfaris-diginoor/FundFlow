@@ -19,7 +19,8 @@ export default function MembersPage() {
   const fetchMembers = async () => {
     try {
       setLoading(true);
-      const data = await getMembersList(searchQuery, filterStatus);
+      const res = await getMembersList(searchQuery, filterStatus);
+        const data = res.data;
       setMembers(data || []);
     } catch (err) {
       console.error(err);

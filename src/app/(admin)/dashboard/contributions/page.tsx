@@ -72,12 +72,12 @@ export default function ContributionsPage() {
   const fetchInitialData = async () => {
     try {
       setLoading(true);
-      const [contributionsData, membersData] = await Promise.all([
+      const [contributionsData, membersRes] = await Promise.all([
         getContributionsList(),
         getMembersList("", "ACTIVE")
       ]);
       setContributions(contributionsData || []);
-      setMembers(membersData || []);
+      setMembers(membersRes?.data || []);
     } catch (err) {
       console.error(err);
     } finally {

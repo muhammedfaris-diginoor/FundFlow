@@ -21,7 +21,7 @@ export default function MemberSelectionPage() {
   useEffect(() => {
     getMembersList().then(data => {
       // Only show active members in public selection
-      const membersData = data || [];
+      const membersData = data?.data || [];
       setMembers(membersData.filter((m: any) => m.status === 'ACTIVE'));
       setLoading(false);
     }).catch(err => {
