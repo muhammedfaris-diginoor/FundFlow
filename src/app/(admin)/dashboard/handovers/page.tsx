@@ -78,8 +78,8 @@ export default function HandoversPage() {
         getMembersList("", "ACTIVE"),
         getHandoverStats()
       ]);
-      setHandovers(handoversData || []);
-      setMembers(membersData || []);
+      setHandovers(handoversData?.data || []);
+      setMembers(membersRes?.data || []);
       setStats(statsData || { totalFundDistributed: 0, membersReceived: 0, membersPending: 0 });
     } catch (err) {
       console.error(err);

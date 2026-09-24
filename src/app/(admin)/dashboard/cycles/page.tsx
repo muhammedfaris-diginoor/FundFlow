@@ -30,7 +30,7 @@ export default function CyclesPage() {
 
   useEffect(() => {
     fetchCycles();
-    getMembersList().then(data => setMembers(data || []));
+    getMembersList().then(res => setMembers(res.data || []));
   }, []);
 
   const handleCloseCycle = async () => {

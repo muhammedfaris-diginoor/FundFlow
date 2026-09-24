@@ -1,40 +1,45 @@
-﻿"use server";
+"use server";
 
 import { prisma } from "@/lib/prisma";
 import { getSystemFinancialStats } from "./calculations";
 
-export async function getAdminDashboardStats() {
+import { unstable_cache } from "next/cache";
+
+export const getAdminDashboardStats = unstable_cache(async () => {
   try {
     const stats = await getSystemFinancialStats();
 
     const pendingList = stats.memberStats
-      .filter(m => m.outstandingContribution > 0)
-      .map(m => ({
+      .filter((m: any) => m.outstandingContribution > 0)
+      .map((m: any) => ({
         id: m.id,
         name: m.name,
         outstandingContribution: m.outstandingContribution
       }));
 
-    // Fetch for Analytics
-    const allContributions = await prisma.contribution.findMany({
-      where: { status: 'COMPLETED' },
-      select: { amount: true, paymentDate: true },
-      orderBy: { paymentDate: 'asc' }
-    });
-
-    const allHandovers = await prisma.fundHandover.findMany({
-      where: { status: 'COMPLETED' },
-      select: { amount: true, handoverDate: true },
-      orderBy: { handoverDate: 'asc' }
-    });
-
-    const membersByStatus = await prisma.member.groupBy({
-      by: ['status'],
-      _count: { id: true }
-    });
-
-    // Recent Activity Timeline
-    const [recentConts, recentHands, recentTrans] = await Promise.all([
+    // Fetch for Analytics concurrently to avoid N+1 and sequential blocking
+    const [
+      allContributions,
+      allHandovers,
+      membersByStatus,
+      recentConts,
+      recentHands,
+      recentTrans
+    ] = await Promise.all([
+      prisma.contribution.findMany({
+        where: { status: 'COMPLETED' },
+        select: { amount: true, paymentDate: true },
+        orderBy: { paymentDate: 'asc' }
+      }),
+      prisma.fundHandover.findMany({
+        where: { status: 'COMPLETED' },
+        select: { amount: true, handoverDate: true },
+        orderBy: { handoverDate: 'asc' }
+      }),
+      prisma.member.groupBy({
+        by: ['status'],
+        _count: { id: true }
+      }),
       prisma.contribution.findMany({
         where: { status: 'COMPLETED' },
         orderBy: { paymentDate: 'desc' },
@@ -85,7 +90,7 @@ export async function getAdminDashboardStats() {
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
       .slice(0, 8);
 
-    // Grouping by Date (YYYY-MM-DD)
+    // Grouping by Date
     const contributionTrendMap = new Map();
     allContributions.forEach(c => {
       const date = new Date(c.paymentDate).toISOString().split('T')[0];
@@ -125,7 +130,7 @@ export async function getAdminDashboardStats() {
       }
     };
   } catch (error) {
-    console.error(error);
+    console.error("Dashboard Stats Error:", error);
     return null;
   }
-}
+}, ["admin-dashboard-stats"], { revalidate: 60, tags: ["dashboard"] });

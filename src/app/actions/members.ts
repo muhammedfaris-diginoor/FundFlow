@@ -4,31 +4,46 @@ import { getMemberFinancialStats } from "./calculations";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
-export async function getMembersList(searchQuery?: string, filterStatus?: string) {
+export async function getMembersList(searchQuery?: string, filterStatus?: string, page: number = 1, pageSize: number = 50) {
   try {
     const where: any = {};
     if (searchQuery) {
       where.OR = [
-        { name: { contains: searchQuery } },
-        { memberId: { contains: searchQuery } },
-        { phone: { contains: searchQuery } },
-        { place: { contains: searchQuery } },
+        { name: { contains: searchQuery, mode: 'insensitive' } },
+        { memberId: { contains: searchQuery, mode: 'insensitive' } },
+        { phone: { contains: searchQuery, mode: 'insensitive' } },
+        { place: { contains: searchQuery, mode: 'insensitive' } },
       ];
     }
     if (filterStatus && filterStatus !== 'All') {
       where.status = filterStatus.toUpperCase();
     }
 
-    const members = await prisma.member.findMany({
-      where,
-      orderBy: { joinedAt: 'desc' }
-    });
+    const [members, total] = await Promise.all([
+      prisma.member.findMany({
+        where,
+        select: {
+          id: true,
+          memberId: true,
+          name: true,
+          phone: true,
+          place: true,
+          status: true,
+          joinedAt: true,
+          totalContribution: true,
+          hasReceivedHandover: true
+        },
+        orderBy: { joinedAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize
+      }),
+      prisma.member.count({ where })
+    ]);
 
-    return members || [];
+    return { data: members || [], total };
   } catch (error) {
     console.error("Prisma Database Error in getMembersList:", error);
-    // Return empty array to prevent 500 error on frontend
-    return [];
+    return { data: [], total: 0 };
   }
 }
 
