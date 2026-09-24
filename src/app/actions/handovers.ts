@@ -61,21 +61,27 @@ return { success: true, handover };
   }
 }
 
-export async function getHandoversList() {
+export async function getHandoversList(page: number = 1, pageSize: number = 50) {
   try {
-    return await prisma.fundHandover.findMany({
-      include: {
-        recipient: {
-          select: { name: true, memberId: true }
+    const [data, total] = await Promise.all([
+      prisma.fundHandover.findMany({
+        include: {
+          recipient: {
+            select: { name: true, memberId: true }
+          },
+          cycle: {
+            select: { name: true }
+          }
         },
-        cycle: {
-          select: { name: true }
-        }
-      },
-      orderBy: { handoverDate: 'desc' }
-    });
+        orderBy: { handoverDate: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize
+      }),
+      prisma.fundHandover.count()
+    ]);
+    return { data: data || [], total };
   } catch (error) {
-    return [];
+    return { data: [], total: 0 };
   }
 }
 
